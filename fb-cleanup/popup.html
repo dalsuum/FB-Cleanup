@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>FB Feed Cleanup</h1>
+      <span class="version">v0.6.6</span>
+    </header>
+
+    <div id="warning" class="warning"></div>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="unfollow">Friends</button>
+      <button class="tab" data-tab="pages">Pages</button>
+      <button class="tab" data-tab="requests">Requests</button>
+      <button class="tab" data-tab="groups">Groups</button>
+      <button class="tab" data-tab="posts">Posts</button>
+      <button class="tab" data-tab="inactive">Inactive</button>
+    </nav>
+
+    <!-- Inactive Friends panel — shown only when Inactive tab is active -->
+    <div id="inactivePanel" style="display:none">
+      <div class="section" id="inactiveSection">
+        <div class="mode-hint" style="border-bottom:none;padding-bottom:4px;line-height:1.6;">
+          Finds friends with no visible posts within the selected period, then unfriends them.<br>
+          Navigate to: <a href="https://www.facebook.com/me/friends_all" target="_blank">/me/friends_all</a> first.
+        </div>
+      </div>
+      <div class="section" style="padding:6px 0 2px;border:none">
+        <label class="field" style="margin:0">
+          <span>Inactive if no posts for</span>
+          <input id="inactiveYears" type="number" min="1" max="99" step="1" value="2" style="width:70px">
+        </label>
+      </div>
+      <div class="controls">
+        <button id="scanBtn" class="btn btn-primary">Scan Friends</button>
+        <button id="stopScanBtn" class="btn btn-danger" disabled>Stop</button>
+      </div>
+      <div class="progress">
+        <div class="progress-text">
+          <span id="inactiveScanCount">0 / 0 scanned</span>
+          <span id="inactiveStatus" class="status">idle</span>
+        </div>
+        <div class="progress-bar">
+          <div id="inactiveFill" class="progress-fill"></div>
+        </div>
+        <div id="inactiveFoundRow" style="font-size:11px;color:#65676b;margin-top:6px;display:none">
+          Inactive found: <strong id="inactiveFoundCount">0</strong>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="unfriendInactiveBtn" class="btn btn-danger" disabled>Unfriend Inactive (0)</button>
+        <button id="clearScanBtn" class="btn">Clear</button>
+      </div>
+    </div>
+
+    <div class="section" id="mainSection">
+      <!-- Sub-mode: Unfollow tab only (friends) -->
+      <div id="unfollowSub" class="sub-field">
+        <span>Action</span>
+        <div class="radio-group">
+          <label><input type="radio" name="unfollowType" value="unfollow-friend" checked> Unfollow (keep friendship)</label>
+          <label><input type="radio" name="unfollowType" value="unfriend"> Unfriend (remove friend)</label>
+        </div>
+      </div>
+
+      <!-- Sub-mode: Pages tab only -->
+      <div id="pagesSub" class="sub-field" style="display:none">
+        <span>Action</span>
+        <div class="radio-group">
+          <label><input type="radio" name="pagesType" value="unlike-page" checked> Unlike pages (removes like &amp; follow)</label>
+          <label><input type="radio" name="pagesType" value="unfollow-page"> Unfollow only (keeps like)</label>
+        </div>
+      </div>
+
+      <!-- Sub-mode: Requests tab only -->
+      <div id="requestsSub" class="sub-field" style="display:none">
+        <span>Target</span>
+        <div class="radio-group">
+          <label><input type="radio" name="requestsType" value="cancel-sent" checked> Cancel sent</label>
+          <label><input type="radio" name="requestsType" value="decline-incoming"> Decline incoming</label>
+        </div>
+      </div>
+
+      <!-- Sub-mode: Groups tab only -->
+      <div id="groupsSub" class="sub-field" style="display:none">
+        <span>Action</span>
+        <div class="radio-group">
+          <label><input type="radio" name="groupsType" value="leave-group" checked> Leave joined groups</label>
+          <label><input type="radio" name="groupsType" value="cancel-group-invite"> Cancel invited friends</label>
+          <label><input type="radio" name="groupsType" value="remove-group-added-by"> Remove members added by admin</label>
+          <label><input type="radio" name="groupsType" value="unban-member"> Unban members</label>
+        </div>
+      </div>
+
+      <label id="groupAddedBySub" class="field" style="display:none">
+        <span>Added by name</span>
+        <input id="groupAddedBy" type="text" placeholder="Dal Cin Suum">
+      </label>
+
+      <div id="groupTypeSub" class="sub-field" style="display:none">
+        <span>Group type</span>
+        <div class="radio-group">
+          <label><input type="radio" name="groupType" value="all" checked> All groups</label>
+          <label><input type="radio" name="groupType" value="public"> Public only</label>
+          <label><input type="radio" name="groupType" value="private"> Private only</label>
+        </div>
+      </div>
+
+      <div id="modeHint" class="mode-hint"></div>
+
+      <label class="field">
+        <span>Max actions / run</span>
+        <input id="target" type="number" min="1" max="10000" value="50">
+      </label>
+
+      <label class="field">
+        <span>Delay min (ms)</span>
+        <input id="delayMin" type="number" min="500" max="20000" step="100" value="1500">
+      </label>
+
+      <label class="field">
+        <span>Delay max (ms)</span>
+        <input id="delayMax" type="number" min="500" max="30000" step="100" value="3500">
+      </label>
+    </div>
+
+    <div class="controls" id="mainControls">
+      <button id="startBtn" class="btn btn-primary">Start</button>
+      <button id="pauseBtn" class="btn" disabled>Pause</button>
+      <button id="stopBtn" class="btn btn-danger" disabled>Stop</button>
+    </div>
+
+    <div class="progress" id="mainProgress">
+      <div class="progress-text">
+        <span id="progressCount">0 / 0</span>
+        <span id="status" class="status">idle</span>
+      </div>
+      <div class="progress-bar">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+    </div>
+
+    <div class="log-section">
+      <div class="log-header">
+        <span>Log</span>
+        <button id="clearLog" class="link-btn">clear</button>
+      </div>
+      <div id="log" class="log"></div>
+    </div>
+
+    <footer>
+      Personal use only. Violates Facebook ToS. Use small batches.
+    </footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
